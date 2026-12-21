@@ -4,34 +4,33 @@ import type { ChoirCategory } from "@/types/library";
  * The four choir categories shown on the home page.
  *
  * Change `name`, `description`, and `displayOrder` here whenever you want.
- * Leave `slug` as it is after you start sharing links. The slug is the
- * category address (/choir/category-1), so renaming the slug changes that
- * address.
+ * Keep `slug` short, lowercase, and without spaces. The slug is the
+ * category address, for example /choir/chamber-choir.
  *
  * The SQL migration also inserts these four rows into Supabase.
  * Keep the slug values the same in both places.
  */
 export const choirCategories: ChoirCategory[] = [
   {
-    slug: "Chamber Choir",
+    slug: "chamber-choir",
     name: "Chamber Choir",
     description: "Blue2.",
     displayOrder: 1,
   },
   {
-    slug: "Concert Choir",
+    slug: "concert-choir",
     name: "Concert Choir",
     description: "Blue3.",
     displayOrder: 2,
   },
   {
-    slug: "Saints Singers",
+    slug: "saints-singers",
     name: "Saints Singers",
     description: "Blue1.",
     displayOrder: 3,
   },
   {
-    slug: "Combined Choir",
+    slug: "combined-choir",
     name: "Combined Choir",
     description: "EVERYONE PLEASE PRACTICE.",
     displayOrder: 4,

@@ -22,7 +22,7 @@ export const sampleSongs: Song[] = [
     composer: "Stephen Flaherty",
     arranger: null,
     description: "Imported from a local choir PDF.",
-    categorySlug: "category-1",
+    categorySlug: "chamber-choir",
     vocalParts: [
       { id: "soprano", name: "Soprano" },
       { id: "mezzo", name: "Mezzo" },
@@ -40,7 +40,7 @@ export const sampleSongs: Song[] = [
     composer: "Alan Menken",
     arranger: null,
     description: "Imported from a local choir PDF.",
-    categorySlug: "category-1",
+    categorySlug: "chamber-choir",
     vocalParts: satbWithTwoSolos,
   },
   {
@@ -49,7 +49,7 @@ export const sampleSongs: Song[] = [
     composer: "Benj Pasek and Justin Paul",
     arranger: null,
     description: "Imported from a local choir PDF.",
-    categorySlug: "category-1",
+    categorySlug: "chamber-choir",
     vocalParts: [
       { id: "solo-1", name: "Solo 1" },
       { id: "soprano", name: "Soprano" },
@@ -64,7 +64,7 @@ export const sampleSongs: Song[] = [
     composer: "Claude-Michel Schonberg",
     arranger: null,
     description: "Imported from a local choir PDF.",
-    categorySlug: "category-1",
+    categorySlug: "chamber-choir",
     vocalParts: satbWithTwoSolos,
   },
   {
@@ -73,7 +73,7 @@ export const sampleSongs: Song[] = [
     composer: "Benj Pasek and Justin Paul",
     arranger: null,
     description: "Imported from a local choir PDF.",
-    categorySlug: "category-4",
+    categorySlug: "combined-choir",
     vocalParts: satbWithTwoSolos,
   },
 ];

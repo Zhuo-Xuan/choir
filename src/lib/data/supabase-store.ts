@@ -177,7 +177,7 @@ export async function supabasePublishedSongs(): Promise<Song[]> {
     composer: song.composer,
     arranger: song.arranger,
     description: song.description ?? "",
-    categorySlug: slugById.get(song.category_id) ?? "category-1",
+    categorySlug: slugById.get(song.category_id) ?? "chamber-choir",
     source: "published" as const,
     vocalParts: (parts ?? [])
       .filter((part) => part.song_id === song.id)
@@ -211,7 +211,9 @@ export async function supabaseListScores(userId: string): Promise<UserScore[]> {
     title: score.title,
     composer: score.composer,
     arranger: score.arranger,
-    categorySlug: score.category_id ? (slugById.get(score.category_id) ?? "category-1") : "category-1",
+    categorySlug: score.category_id
+      ? (slugById.get(score.category_id) ?? "chamber-choir")
+      : "chamber-choir",
     originalPdfPath: score.original_pdf_path,
     musicxmlPath: score.musicxml_path,
     processingStatus: asStatus(score.processing_status),
