@@ -2,7 +2,7 @@
 
 Choir Studio helps choir members find a song, practice one vocal part with piano audio, and optionally compare their singing with the expected notes.
 
-The website is a Next.js app in `D:\code\choir`. Music recognition runs in a separate FastAPI service in `backend/`. That split lets the processing service move to another host later without rewriting the pages.
+The website is a Next.js app in `\choir`. Music recognition runs in a separate FastAPI service in `backend/`. That split lets the processing service move to another host later without rewriting the pages.
 
 ## What works now
 
@@ -43,7 +43,7 @@ winget install --id audiveris.org.Audiveris --exact
 Open PowerShell in `D:\code\choir`:
 
 ```powershell
-Set-Location D:\code\choir
+Set-Location \choir
 npm install
 python -m pip install -r backend\requirements.txt
 ```
@@ -55,14 +55,14 @@ Use two PowerShell windows. Both start in `D:\code\choir`.
 Window 1, the processing service:
 
 ```powershell
-Set-Location D:\code\choir
+Set-Location \choir
 python -m uvicorn backend.api:app --reload --port 8000
 ```
 
 Window 2, the website:
 
 ```powershell
-Set-Location D:\code\choir
+Set-Location \choir
 npm run dev
 ```
 
