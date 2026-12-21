@@ -41,7 +41,7 @@ async function HomeContent() {
           <h1 className="mt-6 max-w-3xl font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
             Find your music. Practice your part. Improve your singing.
           </h1>
-          <p className="mt-3 max-w-3xl font-display text-2xl font-semibold tracking-tight text-balance sm:text-5xl">
+          <p className="mt-3 max-w-3xl font-display text-4xl font-semibold tracking-tight text-balance sm:text-3xl">
             Created by Choir member Miranda Yu
           </p>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
