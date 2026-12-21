@@ -47,6 +47,14 @@ async function HomeContent() {
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
             Browse the shared library, choose your vocal section, and practice that part with piano
             playback.
+            <br />
+            Something the developer want to say: I know that some of us who join choir may not really pursue music in the future, but at least most of us want to improve at some aspect. So I developed this tool to help you do sectionals during free time.
+            <br />
+            Most likely only few would practice but that's enough. I just want to see this project is at least contributing a little bit to this choir. And after all, no matter how this big group goes, please keep in mind how music have impacted you.
+            <br />
+            OK I know I'm writing too much but I bet no one will really look at it at all lol
+            <br />
+            I promist this is the last line. Who knows. FYI the developer is a real person not merely artificial intellegence.
           </p>
           <div className="mt-8 max-w-2xl">
             <SongSearch />
