@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useSession } from "@/components/SessionProvider";
 import type { PracticeSession } from "@/types/library";
 
 export function RecentPractice() {
+  const pathname = usePathname();
   const { profile, loading } = useSession();
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
 
@@ -14,7 +16,7 @@ export function RecentPractice() {
       return;
     }
     let cancelled = false;
-    void fetch("/api/practice")
+    void fetch("/api/practice", { cache: "no-store" })
       .then((response) => response.json())
       .then((data: { sessions?: PracticeSession[] }) => {
         if (!cancelled) {
@@ -24,7 +26,7 @@ export function RecentPractice() {
     return () => {
       cancelled = true;
     };
-  }, [profile]);
+  }, [pathname, profile]);
 
   if (loading) {
     return <p className="mt-3 text-sm text-muted">Checking recent practice…</p>;

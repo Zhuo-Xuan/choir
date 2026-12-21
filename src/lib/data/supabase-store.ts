@@ -300,6 +300,83 @@ export async function supabaseListScores(userId: string): Promise<UserScore[]> {
   }));
 }
 
+export async function supabaseSavePractice(session: PracticeSession): Promise<void> {
+  try {
+    await supabaseReplacePractice(session);
+  } catch {
+    const supabase = await createServerSupabase();
+    const { error } = await supabase.from("practice_sessions").insert({
+      user_id: session.userId,
+      song_id: session.songId,
+      user_score_id: session.userScoreId,
+      vocal_part_id: session.vocalPartId,
+      song_title: session.songTitle,
+      part_name: session.partName,
+      practice_duration: session.practiceDuration,
+      playback_speed: session.playbackSpeed,
+      evaluation_enabled: session.evaluationEnabled,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+}
+
+async function supabaseReplacePractice(session: PracticeSession): Promise<void> {
+  const admin = createServiceSupabase();
+  let lookup = admin
+    .from("practice_sessions")
+    .select("id")
+    .eq("user_id", session.userId)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  lookup = session.userScoreId
+    ? lookup.eq("user_score_id", session.userScoreId)
+    : lookup.eq("song_id", session.songId);
+  if (session.vocalPartId) {
+    lookup = lookup.eq("vocal_part_id", session.vocalPartId);
+  }
+
+  const { data: existing, error: lookupError } = await lookup.maybeSingle();
+  if (lookupError) {
+    throw new Error(lookupError.message);
+  }
+
+  const row = {
+    user_id: session.userId,
+    song_id: session.songId,
+    user_score_id: session.userScoreId,
+    vocal_part_id: session.vocalPartId,
+    song_title: session.songTitle,
+    part_name: session.partName,
+    practice_duration: session.practiceDuration,
+    playback_speed: session.playbackSpeed,
+    evaluation_enabled: session.evaluationEnabled,
+    created_at: session.createdAt,
+  };
+
+  if (existing) {
+    const { error } = await admin.from("practice_sessions").update(row).eq("id", existing.id);
+    if (error) {
+      throw new Error(error.message);
+    }
+    let extras = admin.from("practice_sessions").delete().eq("user_id", session.userId).neq("id", existing.id);
+    extras = session.userScoreId
+      ? extras.eq("user_score_id", session.userScoreId)
+      : extras.eq("song_id", session.songId);
+    if (session.vocalPartId) {
+      extras = extras.eq("vocal_part_id", session.vocalPartId);
+    }
+    await extras;
+    return;
+  }
+
+  const { error } = await admin.from("practice_sessions").insert(row);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 export async function supabaseRecentPractice(userId: string): Promise<PracticeSession[]> {
   const supabase = await createServerSupabase();
   const { data } = await supabase
@@ -307,20 +384,33 @@ export async function supabaseRecentPractice(userId: string): Promise<PracticeSe
     .select("*")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
-    .limit(20);
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    userId: row.user_id,
-    songId: row.song_id,
-    userScoreId: row.user_score_id,
-    vocalPartId: row.vocal_part_id,
-    songTitle: row.song_title ?? "Practice session",
-    partName: row.part_name ?? "",
-    practiceDuration: row.practice_duration,
-    playbackSpeed: Number(row.playback_speed),
-    evaluationEnabled: row.evaluation_enabled,
-    createdAt: row.created_at,
-  }));
+    .limit(40);
+  const seen = new Set<string>();
+  const recent: PracticeSession[] = [];
+  for (const row of data ?? []) {
+    const key = `${row.user_score_id ?? row.song_id}:${row.vocal_part_id ?? ""}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    recent.push({
+      id: row.id,
+      userId: row.user_id,
+      songId: row.song_id,
+      userScoreId: row.user_score_id,
+      vocalPartId: row.vocal_part_id,
+      songTitle: row.song_title ?? "Practice session",
+      partName: row.part_name ?? "",
+      practiceDuration: row.practice_duration,
+      playbackSpeed: Number(row.playback_speed),
+      evaluationEnabled: row.evaluation_enabled,
+      createdAt: row.created_at,
+    });
+    if (recent.length === 6) {
+      break;
+    }
+  }
+  return recent;
 }
 
 export { normalizeUsername };

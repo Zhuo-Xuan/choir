@@ -448,8 +448,16 @@ export async function localPublishedSongs() {
     }));
 }
 
+function practiceKey(session: Pick<PracticeSession, "songId" | "userScoreId" | "vocalPartId">): string {
+  return `${session.userScoreId ?? session.songId}:${session.vocalPartId ?? ""}`;
+}
+
 export async function localAddPractice(session: PracticeSession): Promise<void> {
   const db = await readDb();
+  const key = practiceKey(session);
+  db.practiceSessions = db.practiceSessions.filter(
+    (item) => item.userId !== session.userId || practiceKey(item) !== key,
+  );
   db.practiceSessions.unshift(session);
   db.practiceSessions = db.practiceSessions.slice(0, 200);
   await writeDb(db);
@@ -463,7 +471,7 @@ export async function localRecentPractice(userId: string): Promise<PracticeSessi
     if (session.userId !== userId) {
       continue;
     }
-    const key = `${session.songId ?? session.userScoreId}:${session.vocalPartId}`;
+    const key = practiceKey(session);
     if (seen.has(key)) {
       continue;
     }

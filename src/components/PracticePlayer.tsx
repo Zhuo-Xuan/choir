@@ -46,6 +46,16 @@ export function PracticePlayer({
   const [feedback, setFeedback] = useState<PitchFeedback>("none");
   const [detectedName, setDetectedName] = useState<string | null>(null);
   const [sung, setSung] = useState<Array<{ time: number; midi: number }>>([]);
+  const visitRef = useRef({
+    songId,
+    userScoreId,
+    vocalPartId,
+    title,
+    partName,
+    speed,
+    mode,
+  });
+  visitRef.current = { songId, userScoreId, vocalPartId, title, partName, speed, mode };
 
   useEffect(() => {
     let cancelled = false;
@@ -125,28 +135,32 @@ export function PracticePlayer({
   }, [mode, score]);
 
   useEffect(() => {
+    startedAtRef.current = Date.now();
     return () => {
       const startedAt = startedAtRef.current;
+      startedAtRef.current = 0;
       const duration = startedAt === 0 ? 0 : Math.round((Date.now() - startedAt) / 1000);
       if (duration < 3) {
         return;
       }
+      const visit = visitRef.current;
       void fetch("/api/practice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        keepalive: true,
         body: JSON.stringify({
-          songId: songId ?? null,
-          userScoreId: userScoreId ?? null,
-          vocalPartId,
-          songTitle: title,
-          partName,
+          songId: visit.songId ?? null,
+          userScoreId: visit.userScoreId ?? null,
+          vocalPartId: visit.vocalPartId,
+          songTitle: visit.title,
+          partName: visit.partName,
           practiceDuration: duration,
-          playbackSpeed: speed,
-          evaluationEnabled: mode === "evaluation",
+          playbackSpeed: visit.speed,
+          evaluationEnabled: visit.mode === "evaluation",
         }),
       });
     };
-  }, [mode, partName, songId, speed, title, userScoreId, vocalPartId]);
+  }, [songId, userScoreId, vocalPartId]);
 
   const currentNote = score ? expectedNoteAt(score, time) : null;
   const nextLyric = useMemo(() => {

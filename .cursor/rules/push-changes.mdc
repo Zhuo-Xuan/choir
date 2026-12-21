@@ -1,0 +1,13 @@
+---
+description: Commit and push finished work without waiting for another request
+alwaysApply: true
+---
+
+# Push finished changes
+
+After a requested code change is finished and checked, commit it and push it to `origin` on the current branch.
+
+- Include only the files for that change.
+- Do not commit secrets such as `.env.local`.
+- Do not force-push, and do not skip hooks.
+- If the user says not to commit or not to push for that change, follow that instead.

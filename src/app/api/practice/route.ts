@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { isErrorResponse, requireProfile } from "@/lib/api-auth";
 import { isSupabaseConfigured } from "@/lib/env";
 import { localAddPractice, localRecentPractice } from "@/lib/data/local-store";
-import { supabaseRecentPractice } from "@/lib/data/supabase-store";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { supabaseRecentPractice, supabaseSavePractice } from "@/lib/data/supabase-store";
 import { newId } from "@/lib/data/crypto";
 
 export async function GET() {
@@ -47,25 +46,15 @@ export async function POST(request: Request) {
     createdAt: new Date().toISOString(),
   };
 
-  if (!isSupabaseConfigured()) {
-    await localAddPractice(session);
-    return NextResponse.json({ session });
-  }
-
-  const supabase = await createServerSupabase();
-  const { error } = await supabase.from("practice_sessions").insert({
-    user_id: profile.id,
-    song_id: session.songId,
-    user_score_id: session.userScoreId,
-    vocal_part_id: session.vocalPartId,
-    song_title: session.songTitle,
-    part_name: session.partName,
-    practice_duration: session.practiceDuration,
-    playback_speed: session.playbackSpeed,
-    evaluation_enabled: session.evaluationEnabled,
-  });
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+  try {
+    if (!isSupabaseConfigured()) {
+      await localAddPractice(session);
+    } else {
+      await supabaseSavePractice(session);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not save this practice.";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
   return NextResponse.json({ session });
 }
