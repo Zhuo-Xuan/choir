@@ -13,27 +13,27 @@ import type { ChoirCategory } from "@/types/library";
  */
 export const choirCategories: ChoirCategory[] = [
   {
-    slug: "category-1",
-    name: "Choir Category 1",
-    description: "A temporary category for the first choir group.",
+    slug: "Chamber Choir",
+    name: "Chamber Choir",
+    description: "Blue2.",
     displayOrder: 1,
   },
   {
-    slug: "category-2",
-    name: "Choir Category 2",
-    description: "A temporary category for the second choir group.",
+    slug: "Concert Choir",
+    name: "Concert Choir",
+    description: "Blue3.",
     displayOrder: 2,
   },
   {
-    slug: "category-3",
-    name: "Choir Category 3",
-    description: "A temporary category for the third choir group.",
+    slug: "Saints Singers",
+    name: "Saints Singers",
+    description: "Blue1.",
     displayOrder: 3,
   },
   {
-    slug: "category-4",
-    name: "Choir Category 4",
-    description: "A temporary category for the fourth choir group.",
+    slug: "Combined Choir",
+    name: "Combined Choir",
+    description: "EVERYONE PLEASE PRACTICE.",
     displayOrder: 4,
   },
 ];
