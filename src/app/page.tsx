@@ -40,6 +40,8 @@ async function HomeContent() {
           </div>
           <h1 className="mt-6 max-w-3xl font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
             Find your music. Practice your part. Improve your singing.
+            <br />
+            Created by Choir member Miranda Yu
           </h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
             Browse the shared library, choose your vocal section, and practice that part with piano
@@ -55,10 +57,7 @@ async function HomeContent() {
         <div className="max-w-2xl">
           <h2 className="font-display text-3xl font-semibold tracking-tight">Choir categories</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
-            These names are placeholders. Change the name, description, and order in{" "}
-            <code className="rounded bg-card px-1.5 py-0.5 font-mono text-ink">
-              src/config/categories.ts
-            </code>
+            please find your corresponding songs and sections. If you encounter any issues or would like me to put new songs, please email luanbusangSAIGAO@gmail.com
             .
           </p>
         </div>
