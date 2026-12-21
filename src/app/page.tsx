@@ -40,9 +40,10 @@ async function HomeContent() {
           </div>
           <h1 className="mt-6 max-w-3xl font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
             Find your music. Practice your part. Improve your singing.
-            <br />
-            Created by Choir member Miranda Yu
           </h1>
+          <p className="mt-5 max-w-3xl font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+            Created by Choir member Miranda Yu
+          </p>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
             Browse the shared library, choose your vocal section, and practice that part with piano
             playback.
