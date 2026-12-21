@@ -1,29 +1,31 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import type { AccountProfile } from "@/types/library";
 
 type SessionState = {
   profile: AccountProfile | null;
   storage: "local" | "supabase";
   loading: boolean;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<AccountProfile | null>;
 };
 
 const SessionContext = createContext<SessionState>({
   profile: null,
   storage: "local",
   loading: true,
-  refresh: async () => {},
+  refresh: async () => null,
 });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [storage, setStorage] = useState<"local" | "supabase">("local");
   const [loading, setLoading] = useState(true);
 
-  async function refresh() {
-    const response = await fetch("/api/auth/session");
+  const refresh = useCallback(async () => {
+    const response = await fetch("/api/auth/session", { cache: "no-store" });
     const data = (await response.json()) as {
       profile: AccountProfile | null;
       storage: "local" | "supabase";
@@ -31,24 +33,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setProfile(data.profile);
     setStorage(data.storage);
     setLoading(false);
-  }
+    return data.profile;
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/auth/session")
-      .then((response) => response.json())
-      .then((data: { profile: AccountProfile | null; storage: "local" | "supabase" }) => {
-        if (cancelled) {
-          return;
-        }
-        setProfile(data.profile);
-        setStorage(data.storage);
-        setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void refresh();
+  }, [pathname, refresh]);
 
   return (
     <SessionContext.Provider value={{ profile, storage, loading, refresh }}>

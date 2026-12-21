@@ -24,7 +24,12 @@ export default function LoginPage() {
     });
     const data = (await response.json()) as { status?: string; error?: string };
     if (data.status === "ok") {
-      await refresh();
+      const profile = await refresh();
+      if (!profile) {
+        setError("This browser could not keep you signed in. Try the recovery code.");
+        setNeedsRecovery(true);
+        return;
+      }
       router.push("/");
       return;
     }
@@ -47,7 +52,11 @@ export default function LoginPage() {
       setError(data.error || "Could not recover the account.");
       return;
     }
-    await refresh();
+    const profile = await refresh();
+    if (!profile) {
+      setError("The recovery code was accepted, but this browser did not stay signed in.");
+      return;
+    }
     router.push("/");
   }
 

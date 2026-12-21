@@ -23,18 +23,28 @@ function asStatus(value: string): ProcessingStatus {
   return "failed";
 }
 
+function throwIfError(error: { message: string } | null, fallback: string): void {
+  if (error) {
+    throw new Error(error.message || fallback);
+  }
+}
+
 export async function supabaseCurrentProfile(): Promise<AccountProfile | null> {
   const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) {
     return null;
   }
-  const { data } = await supabase
+
+  // Read with the service role after the session user is verified. A missing
+  // SELECT grant or a stale row-level policy should not look like a logout.
+  const admin = createServiceSupabase();
+  const { data, error } = await admin
     .from("profiles")
     .select("id, username, created_at")
     .eq("id", auth.user.id)
     .maybeSingle();
-  if (!data) {
+  if (error || !data) {
     return null;
   }
   return { id: data.id, username: data.username, createdAt: data.created_at };
@@ -146,13 +156,65 @@ export async function supabaseRecover(
   }
 
   const newId = auth.user.id;
-  await admin.from("profiles").update({ id: newId }).eq("id", profile.id);
-  await admin.from("account_secrets").update({ user_id: newId }).eq("user_id", profile.id);
-  await admin.from("user_scores").update({ user_id: newId }).eq("user_id", profile.id);
-  await admin.from("practice_sessions").update({ user_id: newId }).eq("user_id", profile.id);
-  await admin.from("songs").update({ owner_id: newId }).eq("owner_id", profile.id);
+  if (newId !== profile.id) {
+    await moveProfileToUser(admin, profile, newId);
+  }
 
-  return { id: newId, username: profile.username, createdAt: profile.created_at };
+  const current = await supabaseCurrentProfile();
+  if (!current) {
+    throw new Error("The recovery code was accepted, but this browser could not stay signed in.");
+  }
+  return current;
+}
+
+async function moveProfileToUser(
+  admin: ReturnType<typeof createServiceSupabase>,
+  profile: { id: string; username: string; created_at: string },
+  newId: string,
+): Promise<void> {
+  // profiles.id is the primary key, and other tables point at it without
+  // ON UPDATE CASCADE. Create the new row first, move the child rows, then
+  // remove the old row and restore the username.
+  const temporaryUsername = `t${newId.replace(/-/g, "").slice(0, 19)}`;
+  const { error: insertError } = await admin.from("profiles").insert({
+    id: newId,
+    username: temporaryUsername,
+    created_at: profile.created_at,
+  });
+  throwIfError(insertError, "Could not attach this account to the new session.");
+
+  const { error: secretError } = await admin
+    .from("account_secrets")
+    .update({ user_id: newId })
+    .eq("user_id", profile.id);
+  throwIfError(secretError, "Could not move the recovery code to the new session.");
+
+  const { error: scoresError } = await admin
+    .from("user_scores")
+    .update({ user_id: newId })
+    .eq("user_id", profile.id);
+  throwIfError(scoresError, "Could not move saved scores to the new session.");
+
+  const { error: practiceError } = await admin
+    .from("practice_sessions")
+    .update({ user_id: newId })
+    .eq("user_id", profile.id);
+  throwIfError(practiceError, "Could not move practice history to the new session.");
+
+  const { error: songsError } = await admin
+    .from("songs")
+    .update({ owner_id: newId })
+    .eq("owner_id", profile.id);
+  throwIfError(songsError, "Could not move published songs to the new session.");
+
+  const { error: deleteError } = await admin.from("profiles").delete().eq("id", profile.id);
+  throwIfError(deleteError, "Could not finish moving this account to the new session.");
+
+  const { error: renameError } = await admin
+    .from("profiles")
+    .update({ username: profile.username })
+    .eq("id", newId);
+  throwIfError(renameError, "Could not restore the username on the new session.");
 }
 
 export async function supabasePublishedSongs(): Promise<Song[]> {

@@ -33,7 +33,12 @@ export default function SignupPage() {
       setError(data.error || "Could not create the account.");
       return;
     }
-    await refresh();
+    const profile = await refresh();
+    if (!profile) {
+      setError("The account was created, but this browser did not stay signed in. Use Log in with the recovery code.");
+      setRecoveryCode(data.recoveryCode);
+      return;
+    }
     setRecoveryCode(data.recoveryCode);
   }
 
@@ -45,6 +50,7 @@ export default function SignupPage() {
           This code is shown once. Choir Studio stores only a hash. If you open the site on another
           device, you will need this code. A username alone cannot open someone else&apos;s account.
         </p>
+        {error ? <p className="mt-4 text-sm text-muted">{error}</p> : null}
         <p className="mt-6 rounded-2xl border border-line bg-card px-4 py-4 font-mono text-2xl tracking-wide">
           {recoveryCode}
         </p>

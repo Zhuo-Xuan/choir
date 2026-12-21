@@ -16,7 +16,7 @@ create table public.profiles (
 create unique index profiles_username_lower_idx on public.profiles (lower(username));
 
 create table public.account_secrets (
-  user_id uuid primary key references public.profiles (id) on delete cascade,
+  user_id uuid primary key references public.profiles (id) on delete cascade on update cascade,
   recovery_hash text not null,
   created_at timestamptz not null default now()
 );
@@ -39,7 +39,7 @@ create table public.songs (
   category_id uuid not null references public.choir_categories (id),
   cover_image_url text,
   is_published boolean not null default false,
-  owner_id uuid references public.profiles (id) on delete set null,
+  owner_id uuid references public.profiles (id) on delete set null on update cascade,
   published_from_score_id uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -58,7 +58,7 @@ create table public.vocal_parts (
 
 create table public.user_scores (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade on update cascade,
   title text not null,
   composer text not null,
   arranger text,
@@ -91,7 +91,7 @@ create table public.extracted_parts (
 
 create table public.practice_sessions (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade on update cascade,
   song_id text,
   user_score_id uuid references public.user_scores (id) on delete set null,
   vocal_part_id text,
