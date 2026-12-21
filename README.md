@@ -2,7 +2,7 @@
 
 Choir Studio helps choir members find a song, practice one vocal part with piano audio, and optionally compare their singing with the expected notes.
 
-The website is a Next.js app in `D:\code\choir`. Music recognition runs in a separate FastAPI service in `backend/`. That split lets the processing service move to another host later without rewriting the pages.
+The website is a Next.js app in `\choir`. Music recognition runs in a separate FastAPI service in `backend/`. That split lets the processing service move to another host later without rewriting the pages.
 
 ## What works now
 
@@ -40,7 +40,7 @@ winget install --id audiveris.org.Audiveris --exact
 
 ## Install
 
-Open PowerShell in `D:\code\choir`:
+Open PowerShell in `\choir`:
 
 ```powershell
 Set-Location D:\code\choir
@@ -50,19 +50,19 @@ python -m pip install -r backend\requirements.txt
 
 ## Run the website
 
-Use two PowerShell windows. Both start in `D:\code\choir`.
+Use two PowerShell windows. Both start in `\choir`.
 
 Window 1, the processing service:
 
 ```powershell
-Set-Location D:\code\choir
+Set-Location \choir
 python -m uvicorn backend.api:app --reload --port 8000
 ```
 
 Window 2, the website:
 
 ```powershell
-Set-Location D:\code\choir
+Set-Location \choir
 npm run dev
 ```
 
@@ -109,32 +109,3 @@ On a song page, choose a vocal section and open practice.
 
 On a saved private score, confirm that you have permission to distribute the sheet music, then publish. The shared library can then show that song.
 
-## Supabase, when you are ready to host accounts in the cloud
-
-1. Create a project at [https://supabase.com](https://supabase.com).
-2. Turn on **Anonymous** sign-ins in Authentication settings.
-3. Open the SQL editor and run `supabase/migrations/202612180001_schema.sql`, then `supabase/migrations/202612180002_rls_and_storage.sql`.
-4. Copy `.env.local.example` to `.env.local`.
-5. Paste the project URL, anon key, and service role key.
-6. Restart `npm run dev`.
-
-Never put the service role key in frontend code. Never commit `.env.local`.
-
-## Change category names
-
-Edit `src/config/categories.ts`. If you use Supabase, update the matching rows in `choir_categories` as well.
-
-## Deploy
-
-1. Push the repository to GitHub.
-2. Import the Next.js app into Vercel and add the same environment variables.
-3. Host the FastAPI service on a machine that can run Audiveris and keep requests open for several minutes. Vercel is a poor fit for that job.
-4. Set `PROCESSING_API_URL` on Vercel to the public address of the FastAPI service.
-
-## If something fails
-
-- **Upload says the processing service failed.** Start Uvicorn on port 8000, then try again.
-- **Audiveris was not found.** Install Audiveris or set `AUDIVERIS_PATH`.
-- **The microphone is blocked.** Allow it for localhost, or stay in Piano Mode.
-- **Port 3000 is busy.** Run `npm run dev -- -p 3001`.
-- **`npm run build` fails.** Read the file path in the error. That file is the one to fix.
