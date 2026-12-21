@@ -2,8 +2,6 @@
 
 Choir Studio helps choir members find a song, practice one vocal part with piano audio, and optionally compare their singing with the expected notes.
 
-The website is a Next.js app in `\choir`. Music recognition runs in a separate FastAPI service in `backend/`. That split lets the processing service move to another host later without rewriting the pages.
-
 ## What works now
 
 - Home, categories, search, song pages, and a practice studio
@@ -13,8 +11,6 @@ The website is a Next.js app in `\choir`. Music recognition runs in a separate F
 - Piano playback, speed changes, measure jumps, and synchronized sheet music
 - Browser pitch detection for singing evaluation
 - Practice history for signed-in users
-
-If Supabase environment variables are empty, Choir Studio uses a local development store in `data/local`. That store is for this computer. It is not a substitute for the hosted database when you deploy.
 
 ## Required software
 
