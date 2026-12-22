@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Container } from "@/components/Container";
+import { DeletePublishedSong } from "@/components/DeletePublishedSong";
 import { PartPicker } from "@/components/PartPicker";
 import { ScorePreview } from "@/components/ScorePreview";
 import { getCategory, getSong } from "@/lib/library";
@@ -75,6 +76,7 @@ async function SongContent({ params }: { params: Promise<{ id: string }> }) {
           ) : null}
         </dl>
         <p className="mt-4 leading-7 text-muted">{song.description}</p>
+        {song.source === "published" ? <DeletePublishedSong songId={song.id} /> : null}
       </header>
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)]">

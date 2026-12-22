@@ -413,4 +413,70 @@ export async function supabaseRecentPractice(userId: string): Promise<PracticeSe
   return recent;
 }
 
+export async function supabaseOwnsPublishedSong(songId: string, userId: string): Promise<boolean> {
+  const admin = createServiceSupabase();
+  const { data } = await admin
+    .from("songs")
+    .select("id")
+    .eq("id", songId)
+    .eq("owner_id", userId)
+    .eq("is_published", true)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+export async function supabaseDeletePublishedSong(songId: string, userId: string): Promise<void> {
+  const admin = createServiceSupabase();
+  const { data: song, error: songError } = await admin
+    .from("songs")
+    .select("id, owner_id, published_from_score_id")
+    .eq("id", songId)
+    .eq("is_published", true)
+    .maybeSingle();
+  if (songError) {
+    throw new Error(songError.message);
+  }
+  if (!song || song.owner_id !== userId) {
+    throw new Error("Only the person who published this score can delete it.");
+  }
+
+  const { data: parts } = await admin
+    .from("vocal_parts")
+    .select("musicxml_path, midi_path")
+    .eq("song_id", songId);
+  const paths = (parts ?? []).flatMap((part) =>
+    [part.musicxml_path, part.midi_path].filter((path): path is string => Boolean(path)),
+  );
+  if (paths.length > 0) {
+    await admin.storage.from("public-scores").remove(paths);
+  }
+
+  const { error: partsError } = await admin.from("vocal_parts").delete().eq("song_id", songId);
+  if (partsError) {
+    throw new Error(partsError.message);
+  }
+  const { error: deleteError } = await admin.from("songs").delete().eq("id", songId);
+  if (deleteError) {
+    throw new Error(deleteError.message);
+  }
+  if (song.published_from_score_id) {
+    await admin
+      .from("user_scores")
+      .update({ is_published: false })
+      .eq("id", song.published_from_score_id);
+  }
+}
+
+export async function supabaseDeletePublishedSongsForScore(scoreId: string, userId: string): Promise<void> {
+  const admin = createServiceSupabase();
+  const { data: songs } = await admin
+    .from("songs")
+    .select("id")
+    .eq("published_from_score_id", scoreId)
+    .eq("owner_id", userId);
+  for (const song of songs ?? []) {
+    await supabaseDeletePublishedSong(song.id, userId);
+  }
+}
+
 export { normalizeUsername };

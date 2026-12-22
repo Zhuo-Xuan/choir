@@ -436,6 +436,29 @@ export async function localPublishScore(scoreId: string, userId: string): Promis
   return songId;
 }
 
+export async function localOwnsPublishedSong(songId: string, userId: string): Promise<boolean> {
+  const db = await readDb();
+  return db.songs.some((song) => song.id === songId && song.isPublished && song.ownerId === userId);
+}
+
+export async function localDeletePublishedSong(songId: string, userId: string): Promise<void> {
+  const db = await readDb();
+  const song = db.songs.find((item) => item.id === songId && item.isPublished);
+  if (!song || song.ownerId !== userId) {
+    throw new Error("Only the person who published this score can delete it.");
+  }
+  db.songs = db.songs.filter((item) => item.id !== songId);
+  db.vocalParts = db.vocalParts.filter((part) => part.songId !== songId);
+  if (song.publishedFromScoreId) {
+    const score = db.userScores.find((item) => item.id === song.publishedFromScoreId);
+    if (score) {
+      score.isPublished = false;
+      score.updatedAt = new Date().toISOString();
+    }
+  }
+  await writeDb(db);
+}
+
 export async function localPublishedSongs() {
   const db = await readDb();
   return db.songs
