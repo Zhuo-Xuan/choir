@@ -6,6 +6,10 @@ Closed SATB scores put two voices on one staff:
 
 A single line marked as unison on the lower staff is copied to both
 tenor and bass. Opening solos become Solo 1, Solo 2, and so on.
+
+Choir staves are usually joined by a bracket. A brace, the curly { mark,
+joins the piano grand staff. Those braced staves are accompaniment, even
+when recognition labels them as Voice.
 """
 
 from __future__ import annotations
@@ -16,7 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
-from music21 import chord, clef, instrument, note, stream
+from music21 import chord, clef, instrument, layout, note, stream
 
 from backend.midi_generator import write_midi
 
@@ -105,13 +109,24 @@ def build_practice_parts(score: stream.Score) -> list[tuple[str, stream.Part]]:
     if not parts:
         raise ValueError("The MusicXML file does not contain any parts.")
 
+    piano_parts = _piano_part_ids(score)
     named = [(_part_name(part, index), part) for index, part in enumerate(parts)]
-    vocal = [(name, part) for name, part in named if _looks_vocal(name, part)]
-    accompaniment = [(name, part) for name, part in named if _looks_accompaniment(name, part)]
+    vocal = [
+        (name, part)
+        for name, part in named
+        if id(part) not in piano_parts and _looks_vocal(name, part)
+    ]
+    accompaniment = [
+        (name, part)
+        for name, part in named
+        if id(part) in piano_parts or _looks_accompaniment(name, part)
+    ]
     other = [
         (name, part)
         for name, part in named
-        if not _looks_vocal(name, part) and not _looks_accompaniment(name, part)
+        if id(part) not in piano_parts
+        and not _looks_vocal(name, part)
+        and not _looks_accompaniment(name, part)
     ]
 
     # Piano-only pages, such as beginner Happy Birthday sheets, are not choir scores.
@@ -147,6 +162,27 @@ def build_practice_parts(score: stream.Score) -> list[tuple[str, stream.Part]]:
         ]
     )
     return [(name, part) for name, part in ordered if _part_has_notes(part)]
+
+
+def _piano_part_ids(score: stream.Score) -> set[int]:
+    """Return parts that belong to a piano brace, the { joining a grand staff."""
+    piano_ids: set[int] = set()
+    for group in score.recurse().getElementsByClass(layout.StaffGroup):
+        symbol = str(getattr(group, "symbol", "") or "").lower()
+        if symbol != "brace":
+            continue
+        for spanned in group.getSpannedElements():
+            piano_ids.add(id(spanned))
+
+    parts = list(score.parts)
+    # Audiveris stores a braced piano as two PartStaff lines. Single choir
+    # staves stay ordinary Part objects. If both kinds are present, the
+    # PartStaff lines are the piano even when the name says Voice.
+    if any(type(part).__name__ != "PartStaff" for part in parts):
+        for part in parts:
+            if type(part).__name__ == "PartStaff":
+                piano_ids.add(id(part))
+    return piano_ids
 
 
 def _looks_accompaniment(name: str, part: stream.Part) -> bool:
