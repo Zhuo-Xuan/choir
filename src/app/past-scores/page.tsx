@@ -12,7 +12,7 @@ export default function PastScoresPage() {
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
-    const response = await fetch("/api/scores");
+    const response = await fetch("/api/scores", { cache: "no-store" });
     const data = (await response.json()) as { scores?: UserScore[]; error?: string };
     if (!response.ok) {
       setError(data.error || "Could not load your scores.");
@@ -26,7 +26,7 @@ export default function PastScoresPage() {
       return;
     }
     let cancelled = false;
-    void fetch("/api/scores")
+    void fetch("/api/scores", { cache: "no-store" })
       .then((response) => response.json())
       .then((data: { scores?: UserScore[]; error?: string }) => {
         if (cancelled) {
@@ -47,7 +47,13 @@ export default function PastScoresPage() {
     if (!window.confirm("Delete this score? This cannot be undone.")) {
       return;
     }
-    await fetch(`/api/scores/${id}`, { method: "DELETE" });
+    setError(null);
+    const response = await fetch(`/api/scores/${id}`, { method: "DELETE" });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      setError(data.error || "Could not delete this score.");
+      return;
+    }
     await load();
   }
 

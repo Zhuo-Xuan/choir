@@ -380,6 +380,7 @@ export async function localDeleteScore(scoreId: string, userId: string): Promise
   }
   db.userScores = db.userScores.filter((item) => item.id !== scoreId);
   db.extractedParts = db.extractedParts.filter((part) => part.scoreId !== scoreId);
+  db.practiceSessions = db.practiceSessions.filter((session) => session.userScoreId !== scoreId);
   if (score.isPublished) {
     const published = db.songs.find((song) => song.publishedFromScoreId === scoreId);
     if (published) {

@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { isErrorResponse, requireProfile } from "@/lib/api-auth";
 import { isSupabaseConfigured } from "@/lib/env";
 import { localDeleteScore, localGetScore } from "@/lib/data/local-store";
-import { supabaseDeletePublishedSongsForScore, supabaseListScores } from "@/lib/data/supabase-store";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { supabaseDeleteScore, supabaseListScores } from "@/lib/data/supabase-store";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const profile = await requireProfile();
@@ -37,12 +36,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
       await localDeleteScore(id, profile.id);
       return NextResponse.json({ ok: true });
     }
-    await supabaseDeletePublishedSongsForScore(id, profile.id);
-    const supabase = await createServerSupabase();
-    const { error } = await supabase.from("user_scores").delete().eq("id", id).eq("user_id", profile.id);
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
+    await supabaseDeleteScore(id, profile.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not delete the score.";

@@ -14,7 +14,7 @@ export async function GET() {
   const scores = isSupabaseConfigured()
     ? await supabaseListScores(profile.id)
     : await localListScores(profile.id);
-  return NextResponse.json({ scores });
+  return NextResponse.json({ scores }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {

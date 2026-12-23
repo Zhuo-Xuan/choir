@@ -479,4 +479,50 @@ export async function supabaseDeletePublishedSongsForScore(scoreId: string, user
   }
 }
 
+export async function supabaseDeleteScore(scoreId: string, userId: string): Promise<void> {
+  const admin = createServiceSupabase();
+  const { data: score, error: scoreError } = await admin
+    .from("user_scores")
+    .select("id")
+    .eq("id", scoreId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  throwIfError(scoreError, "Could not look up this score.");
+  if (!score) {
+    throw new Error("Score not found.");
+  }
+
+  await supabaseDeletePublishedSongsForScore(scoreId, userId);
+
+  // Practice rows for a personal score store only user_score_id. The table
+  // requires song_id or user_score_id, so deleting the score cannot merely
+  // clear that foreign key.
+  const { error: practiceError } = await admin
+    .from("practice_sessions")
+    .delete()
+    .eq("user_id", userId)
+    .eq("user_score_id", scoreId);
+  throwIfError(practiceError, "Could not remove practice history for this score.");
+
+  const { error: partsError } = await admin.from("extracted_parts").delete().eq("score_id", scoreId);
+  throwIfError(partsError, "Could not remove the saved vocal parts.");
+
+  const { error: deleteError } = await admin
+    .from("user_scores")
+    .delete()
+    .eq("id", scoreId)
+    .eq("user_id", userId);
+  throwIfError(deleteError, "Could not delete the score.");
+
+  const { data: remaining, error: remainingError } = await admin
+    .from("user_scores")
+    .select("id")
+    .eq("id", scoreId)
+    .maybeSingle();
+  throwIfError(remainingError, "Could not confirm that the score was deleted.");
+  if (remaining) {
+    throw new Error("Could not delete the score.");
+  }
+}
+
 export { normalizeUsername };
