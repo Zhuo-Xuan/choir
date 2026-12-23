@@ -20,7 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
-from music21 import chord, clef, instrument, layout, note, stream
+from music21 import chord, clef, duration, instrument, layout, note, stream
 
 from backend.midi_generator import write_midi
 
@@ -41,6 +41,12 @@ VOCAL_HINTS = (
     "cantus",
     "singer",
     "solo",
+    "part i",
+    "part ii",
+    "part iii",
+    "part 1",
+    "part 2",
+    "part 3",
 )
 
 SKIP_HINTS = (
@@ -65,7 +71,7 @@ OPEN_SCORE_NAMES = (
 def extract_practice_parts(musicxml_path: Path, output_dir: Path) -> list[dict[str, str]]:
     """Read a recognized score and write one MusicXML/MIDI file per practice part."""
     score = converter_parse(musicxml_path)
-    named_parts = build_practice_parts(score)
+    named_parts = build_practice_parts(score, voicing=_detect_voicing(musicxml_path))
     output_dir.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, str]] = []
     used_ids: set[str] = set()
@@ -96,7 +102,12 @@ def extract_practice_parts(musicxml_path: Path, output_dir: Path) -> list[dict[s
 def converter_parse(musicxml_path: Path) -> stream.Score:
     from music21 import converter
 
-    score = converter.parse(str(musicxml_path))
+    raw = musicxml_path.read_text(encoding="utf-8")
+    cleaned = _sanitize_audiveris_musicxml(raw)
+    if cleaned == raw:
+        score = converter.parse(str(musicxml_path))
+    else:
+        score = converter.parse(cleaned, format="musicxml")
     if not isinstance(score, stream.Score):
         wrapped = stream.Score()
         wrapped.insert(0, score)
@@ -104,7 +115,32 @@ def converter_parse(musicxml_path: Path) -> stream.Score:
     return score
 
 
-def build_practice_parts(score: stream.Score) -> list[tuple[str, stream.Part]]:
+def _sanitize_audiveris_musicxml(xml_text: str) -> str:
+    """Repair Audiveris repeat endings that music21 cannot read, such as 1,,6."""
+
+    def clean_ending(match: re.Match[str]) -> str:
+        tag = match.group(0)
+
+        def clean_number(number_match: re.Match[str]) -> str:
+            pieces = [piece.strip() for piece in number_match.group(1).split(",")]
+            numbers = [piece for piece in pieces if piece.isdigit()]
+            return f'number="{",".join(numbers) or "1"}"'
+
+        return re.sub(r'number="([^"]*)"', clean_number, tag)
+
+    return re.sub(r"<ending\b[^>]*>", clean_ending, xml_text)
+
+
+def _detect_voicing(musicxml_path: Path) -> str:
+    text = musicxml_path.read_text(encoding="utf-8", errors="ignore").lower()
+    if re.search(r"for\s+s\.?\s*a\.?\s*b", text) or "s.a.b" in text or re.search(r"[—\-]\s*sab\b", text):
+        return "sab"
+    if re.search(r"for\s+3[\s\-—]*p[ai]{1,2}t", text) or "3-part mixed" in text:
+        return "three-part"
+    return "satb"
+
+
+def build_practice_parts(score: stream.Score, voicing: str = "satb") -> list[tuple[str, stream.Part]]:
     parts = list(score.parts)
     if not parts:
         raise ValueError("The MusicXML file does not contain any parts.")
@@ -140,6 +176,9 @@ def build_practice_parts(score: stream.Score) -> list[tuple[str, stream.Part]]:
     if _looks_like_open_score(vocal_parts):
         return _name_open_score(vocal_parts)
 
+    if _looks_like_separate_vocal_staves(vocal_parts):
+        return _name_separate_staves(chosen)
+
     if _looks_like_simple_melody(vocal_parts):
         return _name_simple_melody(chosen)
 
@@ -153,14 +192,31 @@ def build_practice_parts(score: stream.Score) -> list[tuple[str, stream.Part]]:
 
     ordered: list[tuple[str, stream.Part]] = []
     ordered.extend(solos)
-    ordered.extend(
-        [
-            ("Soprano", soprano),
-            ("Alto", alto),
-            ("Tenor", tenor),
-            ("Bass", bass),
-        ]
-    )
+    if voicing == "sab":
+        ordered.extend(
+            [
+                ("Soprano", soprano),
+                ("Alto", alto),
+                ("Baritone", _single_line_copy(lower_staff, "Baritone")),
+            ]
+        )
+    elif voicing == "three-part":
+        ordered.extend(
+            [
+                ("Part I", soprano),
+                ("Part II", alto),
+                ("Part III", _single_line_copy(lower_staff, "Part III")),
+            ]
+        )
+    else:
+        ordered.extend(
+            [
+                ("Soprano", soprano),
+                ("Alto", alto),
+                ("Tenor", tenor),
+                ("Bass", bass),
+            ]
+        )
     return [(name, part) for name, part in ordered if _part_has_notes(part)]
 
 
@@ -237,6 +293,35 @@ def _part_has_stacked_measures(part: stream.Part) -> bool:
         if _has_stacked_pitches(_measure_events(measure)):
             return True
     return False
+
+
+def _looks_like_separate_vocal_staves(vocal_parts: list[stream.Part]) -> bool:
+    sounding = [part for part in vocal_parts if _sounding_count(part) > 0]
+    if len(sounding) < 3:
+        return False
+    single_line = [part for part in sounding if not _part_has_stacked_measures(part)]
+    return len(single_line) >= 3 and len(single_line) >= len(sounding) - 1
+
+
+def _name_separate_staves(chosen: list[tuple[str, stream.Part]]) -> list[tuple[str, stream.Part]]:
+    sounding = [(name, part) for name, part in chosen if _sounding_count(part) > 0]
+    labels = [name.strip() for name, _part in sounding]
+    lowered = [label.lower() for label in labels]
+    rename_voice_to_part_i = any(label in {"voice", "voice oohs"} for label in lowered) and any(
+        label.startswith("part ii") or label.startswith("part 2") for label in lowered
+    )
+    named: list[tuple[str, stream.Part]] = []
+    unnamed_index = 1
+    for name, part in sounding:
+        label = name.strip()
+        lowered_label = label.lower()
+        if rename_voice_to_part_i and lowered_label in {"voice", "voice oohs"}:
+            label = "Part I"
+        elif not label or lowered_label in {"voice", "voice oohs"}:
+            label = f"Voice {unnamed_index}"
+        unnamed_index += 1
+        named.append((label, _single_line_copy(part, label)))
+    return named
 
 
 def _looks_like_open_score(vocal_parts: list[stream.Part]) -> bool:
@@ -1009,5 +1094,22 @@ def _slug(name: str, index: int) -> str:
 def _write_musicxml(solo: stream.Score, destination: Path) -> None:
     try:
         solo.write("musicxml", fp=str(destination))
+        return
     except Exception:
+        pass
+    try:
         solo.write("musicxml", fp=str(destination), makeNotation=False)
+        return
+    except Exception:
+        pass
+    repaired = copy.deepcopy(solo)
+    repaired.splitAtDurations(recurse=True)
+    for item in list(repaired.recurse().notesAndRests):
+        if item.duration.quarterLength == 0 or item.duration.type in {None, "zero"}:
+            site = item.activeSite
+            if site is not None:
+                site.remove(item)
+            continue
+        if item.duration.isComplex or item.duration.type in {"complex", "inexpressible"}:
+            item.duration = duration.Duration(item.duration.quarterLength)
+    repaired.write("musicxml", fp=str(destination), makeNotation=False)

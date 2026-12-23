@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import zipfile
@@ -29,7 +30,7 @@ def _collect_musicxml(output_dir: Path) -> Path:
     if xml_files:
         return xml_files[0]
 
-    mxl_files = sorted(output_dir.rglob("*.mxl"))
+    mxl_files = [path for path in sorted(output_dir.rglob("*.mxl")) if path.stat().st_size > 0]
     if not mxl_files:
         raise FileNotFoundError(
             "Audiveris finished, but no MusicXML file was written. "
@@ -71,14 +72,73 @@ def recognize_pdf(pdf_path: Path, work_dir: Path) -> Path:
         "--",
         str(pdf_path),
     ]
-    completed = subprocess.run(
+    completed = _run_audiveris(command)
+    try:
+        return _collect_musicxml(work_dir)
+    except FileNotFoundError:
+        if completed.returncode == 0:
+            raise
+
+    # Cover pages and notes pages have no staff lines. Audiveris marks those
+    # sheets invalid and then stops before export, even when later pages worked.
+    retry_sheets = _valid_sheet_selection(work_dir)
+    omr_files = sorted(work_dir.glob("*.omr"))
+    if retry_sheets and omr_files:
+        retry = [
+            str(audiveris),
+            "-batch",
+            "-export",
+            "-sheets",
+            retry_sheets,
+            "-output",
+            str(work_dir),
+            "--",
+            str(omr_files[0]),
+        ]
+        _run_audiveris(retry)
+        return _collect_musicxml(work_dir)
+
+    detail = (completed.stderr or completed.stdout or "Audiveris failed.").strip()
+    raise RuntimeError(detail[:2000])
+
+
+def _run_audiveris(command: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         command,
         capture_output=True,
         text=True,
         timeout=900,
         check=False,
     )
-    if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout or "Audiveris failed.").strip()
-        raise RuntimeError(detail[:2000])
-    return _collect_musicxml(work_dir)
+
+
+def _valid_sheet_selection(work_dir: Path) -> str | None:
+    logs = sorted(work_dir.glob("*.log"))
+    if not logs:
+        return None
+    text = "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in logs)
+    sheet_count_match = re.search(r"(\d+) sheets in ", text)
+    if not sheet_count_match:
+        return None
+    sheet_count = int(sheet_count_match.group(1))
+    invalid = {
+        int(match)
+        for match in re.findall(r"Sheet source#(\d+) flagged as invalid", text)
+    }
+    valid = [number for number in range(1, sheet_count + 1) if number not in invalid]
+    if not valid or len(valid) == sheet_count:
+        return None
+    return _sheet_ranges(valid)
+
+
+def _sheet_ranges(numbers: list[int]) -> str:
+    ranges: list[str] = []
+    start = previous = numbers[0]
+    for number in numbers[1:]:
+        if number == previous + 1:
+            previous = number
+            continue
+        ranges.append(str(start) if start == previous else f"{start}-{previous}")
+        start = previous = number
+    ranges.append(str(start) if start == previous else f"{start}-{previous}")
+    return " ".join(ranges)
